@@ -1,41 +1,42 @@
-// Komodo Tactics hand-in program (Node 22, standard library only).
-// Copies game/ and screenshots/ beside this file into the output directory
-// (/output in the grader, MAKEFUN_OUTPUT_DIR locally) and writes
-// dossier.json with the kit's vendored library, under the scorer's caps:
-// at most 4 screenshots of 256 KiB, dossier text capped at 160 KiB.
+// Komodo Tactics — Rimba Rumble hand-in (Node 22, stdlib only).
+// Stages the static game plus its screenshots into the grader output
+// folder, then asks the vendored make.fun library for dossier.json.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildDossier, DossierError, type DossierCaps } from "./vendor/makefun-game.ts";
+import { buildDossier, DossierError } from "./vendor/makefun-game.ts";
+import type { DossierCaps } from "./vendor/makefun-game.ts";
 
-const here = fileURLToPath(new URL(".", import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-
-mkdirSync(out, { recursive: true });
-cpSync(join(here, "game"), join(out, "game"), { recursive: true });
-mkdirSync(join(out, "screenshots"), { recursive: true });
-if (existsSync(join(here, "screenshots"))) {
-  cpSync(join(here, "screenshots"), join(out, "screenshots"), { recursive: true });
-}
+const rootDir = dirname(fileURLToPath(import.meta.url));
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 
 const caps: DossierCaps = {
-  text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
-  game_max_files: 993,
-  game_max_bytes: 50331648,
-  game_path_max_bytes: 1000,
+  text_max_bytes: 163840,
 };
 
+function stageFolder(name: string): void {
+  const source = join(rootDir, name);
+  if (existsSync(source)) {
+    cpSync(source, join(outputDir, name), { recursive: true });
+  }
+}
+
+mkdirSync(outputDir, { recursive: true });
+stageFolder("game");
+mkdirSync(join(outputDir, "screenshots"), { recursive: true });
+stageFolder("screenshots");
+
 try {
-  const dossier = buildDossier(out, caps);
-  writeFileSync(join(out, "dossier.json"), dossier);
-  console.log(`dossier.json written (${dossier.length} bytes)`);
-} catch (err) {
-  if (err instanceof DossierError) {
-    console.error(`main.ts: no dossier.json written: ${err.message}`);
+  const dossier = buildDossier(outputDir, caps);
+  writeFileSync(join(outputDir, "dossier.json"), dossier);
+  console.log(`Komodo Tactics dossier ready: ${dossier.length} bytes`);
+} catch (error) {
+  if (error instanceof DossierError) {
+    console.error(`dossier refused: ${error.message}`);
     process.exitCode = 1;
   } else {
-    throw err;
+    throw error;
   }
 }
